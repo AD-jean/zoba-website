@@ -36,6 +36,7 @@ function RegistrationModal({
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [ticketCode, setTicketCode] = useState<string | null>(null);
+  const [emailSent, setEmailSent] = useState(true);
   const [closing, setClosing] = useState(false);
 
   const requestClose = () => {
@@ -55,6 +56,7 @@ function RegistrationModal({
     try {
       const res = await registrationsApi.register({ activityId: activity._id, ...form });
       setTicketCode(res.ticketCode);
+      setEmailSent(res.emailSent !== false);
       setStep('success');
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Une erreur est survenue. Veuillez réessayer.');
@@ -92,7 +94,11 @@ function RegistrationModal({
               <CheckCircle size={28} className="text-teal-600" />
             </div>
             <h4 className="font-bold text-teal-800 text-lg mb-2">Inscription confirmée !</h4>
-            <p className="text-gray-500 text-sm mb-6">Votre billet vient de vous être envoyé par e-mail.</p>
+            <p className="text-gray-500 text-sm mb-6">
+              {emailSent
+                ? 'Votre billet vient de vous être envoyé par e-mail.'
+                : "Votre inscription est bien enregistrée, mais l'e-mail n'a pas pu être envoyé. Gardez votre billet ci-dessous."}
+            </p>
             {ticketCode && (
               <>
                 <Link

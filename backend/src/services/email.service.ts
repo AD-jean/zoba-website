@@ -87,6 +87,9 @@ export const sendTicketEmail = async ({
   });
 
   if (error) {
+    // Le detail de Resend (ex. « domain is not verified ») est indispensable pour diagnostiquer
+    // un mail qui n'arrive pas : on le journalise, sans l'exposer au client.
+    console.error('Resend a refuse le billet:', error.name, error.message, '| from =', from);
     throw new AppError(502, "Impossible d'envoyer l'email du billet");
   }
 };
@@ -134,6 +137,7 @@ export const sendDonationReceiptEmail = async ({
   });
 
   if (error) {
+    console.error('Resend a refuse le recu de don:', error.name, error.message, '| from =', from);
     throw new AppError(502, "Impossible d'envoyer le recu de don");
   }
 };

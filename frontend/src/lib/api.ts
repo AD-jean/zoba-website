@@ -236,7 +236,7 @@ export const subscribersApi = {
 // ============ REGISTRATIONS ============
 export const registrationsApi = {
   register: (data: { activityId: string; name: string; email: string; phone: string; church?: string; notes?: string }) =>
-    apiRequest<{ message: string; id: string; ticketCode: string }>('/registrations', { method: 'POST', body: JSON.stringify(data) }),
+    apiRequest<{ message: string; id: string; ticketCode: string; emailSent?: boolean }>('/registrations', { method: 'POST', body: JSON.stringify(data) }),
 
   checkout: (data: { activityId: string; name: string; email: string; phone: string; church?: string; notes?: string; provider: 'stripe' | 'fedapay' }) =>
     apiRequest<
