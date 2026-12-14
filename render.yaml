@@ -47,6 +47,12 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      # E-mails : Gmail SMTP (prioritaire) -- necessite une instance payante, Render
+      # gratuit bloque les ports SMTP sortants. Sinon Resend avec un domaine verifie.
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM

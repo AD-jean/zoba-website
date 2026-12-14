@@ -98,6 +98,9 @@ router.post(
       throw err;
     }
 
+    // Si l'envoi echoue, l'inscription reste valide (le billet est consultable et telechargeable) :
+    // on le signale au front pour qu'il n'affiche pas « billet envoye par e-mail ».
+    let emailSent = false;
     try {
       const qrPng = await generateQrBuffer(ticketCode);
       await sendTicketEmail({
@@ -109,11 +112,12 @@ router.post(
         ticketUrl: ticketUrl(ticketCode),
         qrPng
       });
+      emailSent = true;
     } catch (err) {
       console.error('Envoi email billet echoue pour', registration._id.toString(), err);
     }
 
-    res.status(201).json({ message: 'Inscription reussie', id: registration._id, ticketCode });
+    res.status(201).json({ message: 'Inscription reussie', id: registration._id, ticketCode, emailSent });
   })
 );
 

@@ -1,25 +1,100 @@
+import nodemailer, { Transporter } from 'nodemailer';
 import { Resend } from 'resend';
 import { AppError } from '../utils/AppError';
 
-let client: Resend | null = null;
+// Deux fournisseurs possibles, choisis selon les variables definies :
+//  1. Gmail en SMTP (GMAIL_USER + GMAIL_APP_PASSWORD) : pas besoin de nom de domaine ;
+//  2. Resend (RESEND_API_KEY + EMAIL_FROM sur un domaine verifie chez Resend).
+// Attention : les services Render gratuits bloquent les ports SMTP sortants (25, 465, 587).
+// Gmail SMTP ne fonctionne donc que sur une instance payante (ou en local).
 
-const getClient = (): Resend => {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    throw new AppError(500, 'Envoi d\'email indisponible (Resend non configure)');
+export const SENDER_NAME = 'Zone Baptiste Agapé';
+
+export interface MailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+  contentId: string;
+}
+
+export interface Mail {
+  to: string;
+  subject: string;
+  html: string;
+  attachments?: MailAttachment[];
+}
+
+let resendClient: Resend | null = null;
+let gmailTransport: { user: string; transport: Transporter } | null = null;
+
+const getGmailTransport = (user: string, pass: string): Transporter => {
+  if (!gmailTransport || gmailTransport.user !== user) {
+    gmailTransport = {
+      user,
+      transport: nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        auth: { user, pass },
+        // Delais courts : si le port SMTP est bloque par l'hebergeur, on echoue vite au lieu de
+        // faire attendre l'inscription pendant plusieurs minutes.
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 20_000
+      })
+    };
   }
-  if (!client) {
-    client = new Resend(apiKey);
-  }
-  return client;
+  return gmailTransport.transport;
 };
 
-const getFrom = (): string => {
+const sendWithGmail = async (mail: Mail, user: string, pass: string): Promise<void> => {
+  try {
+    await getGmailTransport(user, pass).sendMail({
+      from: { name: SENDER_NAME, address: user },
+      to: mail.to,
+      subject: mail.subject,
+      html: mail.html,
+      attachments: mail.attachments?.map(a => ({
+        filename: a.filename,
+        content: a.content,
+        contentType: a.contentType,
+        cid: a.contentId
+      }))
+    });
+  } catch (err) {
+    const e = err as { code?: string; responseCode?: number; message?: string };
+    // Jamais le mot de passe : seulement le code et le message renvoyes par le serveur SMTP.
+    console.error('Gmail SMTP a refuse l\'envoi:', e.code, e.responseCode, e.message, '| user =', user);
+    throw new AppError(502, "Impossible d'envoyer l'email");
+  }
+};
+
+const sendWithResend = async (mail: Mail, apiKey: string): Promise<void> => {
   const from = process.env.EMAIL_FROM;
   if (!from) {
     throw new AppError(500, 'Envoi d\'email indisponible (EMAIL_FROM non configure)');
   }
-  return from;
+  if (!resendClient) resendClient = new Resend(apiKey);
+  const { error } = await resendClient.emails.send({ from, ...mail });
+  if (error) {
+    // Le detail de Resend (ex. « domain is not verified ») est indispensable pour diagnostiquer
+    // un mail qui n'arrive pas : on le journalise, sans l'exposer au client.
+    console.error('Resend a refuse l\'envoi:', error.name, error.message, '| from =', from);
+    throw new AppError(502, "Impossible d'envoyer l'email");
+  }
+};
+
+/** Envoie un e-mail via Gmail SMTP si configure, sinon via Resend. Leve une AppError en cas d'echec. */
+export const sendMail = async (mail: Mail): Promise<void> => {
+  const user = process.env.GMAIL_USER?.trim();
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '');
+  if (user && pass) return sendWithGmail(mail, user, pass);
+
+  const apiKey = process.env.RESEND_API_KEY;
+  if (apiKey) return sendWithResend(mail, apiKey);
+
+  console.error('Aucun fournisseur e-mail configure (GMAIL_USER/GMAIL_APP_PASSWORD ou RESEND_API_KEY)');
+  throw new AppError(500, "Envoi d'email indisponible (aucun fournisseur configure)");
 };
 
 // Les noms, titres et lieux viennent de saisies utilisateur/admin : on les echappe avant
@@ -55,9 +130,6 @@ export const sendTicketEmail = async ({
   ticketUrl,
   qrPng
 }: TicketEmailParams): Promise<void> => {
-  const from = getFrom();
-  const resend = getClient();
-
   const title = escapeHtml(activityTitle);
   const html = `
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #1f2937;">
@@ -76,8 +148,7 @@ export const sendTicketEmail = async ({
     </div>
   `;
 
-  const { error } = await resend.emails.send({
-    from,
+  await sendMail({
     to,
     subject: `Votre billet — ${activityTitle}`,
     html,
@@ -85,10 +156,6 @@ export const sendTicketEmail = async ({
       { filename: 'billet-qr.png', content: qrPng, contentType: 'image/png', contentId: QR_CONTENT_ID }
     ]
   });
-
-  if (error) {
-    throw new AppError(502, "Impossible d'envoyer l'email du billet");
-  }
 };
 
 interface DonationReceiptParams {
@@ -108,9 +175,6 @@ export const sendDonationReceiptEmail = async ({
   reference,
   date
 }: DonationReceiptParams): Promise<void> => {
-  const from = getFrom();
-  const resend = getClient();
-
   const formattedAmount = `${amount.toLocaleString('fr-FR')} ${escapeHtml(currency)}`;
   const html = `
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #1f2937;">
@@ -126,14 +190,5 @@ export const sendDonationReceiptEmail = async ({
     </div>
   `;
 
-  const { error } = await resend.emails.send({
-    from,
-    to,
-    subject: 'Merci pour votre don — Zone Baptiste Agapé',
-    html
-  });
-
-  if (error) {
-    throw new AppError(502, "Impossible d'envoyer le recu de don");
-  }
+  await sendMail({ to, subject: 'Merci pour votre don — Zone Baptiste Agapé', html });
 };
