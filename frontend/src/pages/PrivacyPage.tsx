@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-const LAST_UPDATE = '24 novembre 2026';
+const LAST_UPDATE = '16 décembre 2026';
 const CONTACT_EMAIL = 'contact@zoba-cbt.org';
 
 const SECTIONS: { id: string; title: string }[] = [
@@ -93,7 +93,7 @@ export default function PrivacyPage() {
               <p>Nous collectons uniquement les informations que vous nous transmettez volontairement :</p>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li><strong>Formulaire de contact</strong> : nom, adresse e-mail, téléphone (facultatif) et votre message.</li>
-                <li><strong>Newsletter</strong> : adresse e-mail.</li>
+                <li><strong>Newsletter</strong> : adresse e-mail, et la liste des actualités qui vous ont été envoyées (pour éviter les doublons).</li>
                 <li>
                   <strong>Inscription à une activité</strong> : nom, adresse e-mail, téléphone, éventuellement église et
                   remarques ; un code de billet est généré, ainsi que l'heure de passage à l'entrée lors du contrôle.
@@ -114,7 +114,8 @@ export default function PrivacyPage() {
             <Section id="finalites" title="Pourquoi nous les utilisons">
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>Répondre à vos messages (base : votre demande).</li>
-                <li>Vous envoyer nos nouvelles si vous vous êtes abonné(e) (base : votre consentement, retirable à tout moment).</li>
+                <li>Vous envoyer nos nouvelles si vous vous êtes abonné(e) (base : votre consentement, retirable à tout moment
+                  avec le lien « Se désinscrire » présent dans chaque e-mail).</li>
                 <li>Gérer les inscriptions, envoyer et contrôler les billets (base : exécution de votre inscription).</li>
                 <li>Encaisser les dons, vous envoyer un reçu et tenir notre comptabilité (base : votre don et nos obligations légales).</li>
                 <li>Sécuriser le site et prévenir la fraude (base : notre intérêt légitime).</li>
@@ -145,7 +146,7 @@ export default function PrivacyPage() {
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>Vercel et Render (hébergement), MongoDB Atlas (base de données) ;</li>
                 <li>Stripe et FedaPay (paiements) ;</li>
-                <li>Resend (envoi des e-mails : billets, reçus) ;</li>
+                <li>Resend (envoi des e-mails : billets, reçus, newsletter) ;</li>
                 <li>Cloudinary (stockage et diffusion des photos et vidéos de la galerie) ;</li>
                 <li>Google Fonts (polices d'écriture du site, qui reçoit votre adresse IP lors du chargement).</li>
               </ul>
@@ -159,7 +160,10 @@ export default function PrivacyPage() {
             <Section id="conservation" title="Durée de conservation">
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>Messages de contact : 3 ans après le dernier échange.</li>
-                <li>Newsletter : jusqu'à votre désinscription.</li>
+                <li>
+                  Newsletter : jusqu'à votre désinscription, qui arrête les envois ; l'adresse est ensuite effacée sur
+                  simple demande.
+                </li>
                 <li>Inscriptions et billets : 1 an après la date de l'activité.</li>
                 <li>Dons : 10 ans, durée imposée pour les pièces comptables (Acte uniforme OHADA).</li>
               </ul>

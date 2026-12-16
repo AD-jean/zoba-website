@@ -66,15 +66,17 @@ function CookieNotice() {
 
 export default function Footer() {
   const [email, setEmail] = useState('');
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'already' | 'error'>('idle');
+  const [emailSent, setEmailSent] = useState(false);
 
   const subscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
     setStatus('loading');
     try {
-      await subscribersApi.subscribe(email);
-      setStatus('success');
+      const res = await subscribersApi.subscribe(email);
+      setEmailSent(res.emailSent === true);
+      setStatus(res.alreadySubscribed ? 'already' : 'success');
       setEmail('');
     } catch {
       setStatus('error');
@@ -189,9 +191,17 @@ export default function Footer() {
               Restez informé de nos activités et annonces.
             </p>
             {status === 'success' ? (
-              <p className="text-teal-300 text-sm flex items-center gap-2 animate-scale-in">
+              <div role="status" className="text-teal-300 text-sm animate-scale-in">
+                <p className="flex items-center gap-2">
+                  <Heart size={14} className="text-teal-400" />
+                  Merci pour votre inscription !
+                </p>
+                {emailSent && <p className="mt-1 text-xs">Un e-mail de confirmation vient de vous être envoyé.</p>}
+              </div>
+            ) : status === 'already' ? (
+              <p role="status" className="text-teal-300 text-sm flex items-center gap-2 animate-scale-in">
                 <Heart size={14} className="text-teal-400" />
-                Merci pour votre inscription !
+                Vous êtes déjà abonné.
               </p>
             ) : (
               <form onSubmit={subscribe} className="space-y-2">

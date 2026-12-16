@@ -33,6 +33,23 @@ export interface Activity {
 }
 export type ActivityInsert = Omit<Activity, '_id' | 'createdAt' | 'registrationRequired'>;
 
+/** Trace du dernier envoi d'une actualité aux abonnés (visible par l'admin seulement). */
+export interface NewsletterTrace {
+  status: 'sending' | 'done';
+  startedAt: string;
+  finishedAt?: string;
+  sent: number;
+  failed: number;
+  lastError?: string;
+}
+
+export interface NewsletterState {
+  trace: NewsletterTrace | null;
+  interrupted: boolean;
+  /** Abonnés actifs qui n'ont pas encore reçu l'actualité. */
+  recipients: number;
+}
+
 export interface News {
   _id: string;
   title: string;
@@ -44,8 +61,9 @@ export interface News {
   published: boolean;
   publishedAt: string;
   createdAt: string;
+  newsletter?: NewsletterTrace;
 }
-export type NewsInsert = Omit<News, '_id' | 'createdAt' | 'author' | 'category' | 'published'>;
+export type NewsInsert = Omit<News, '_id' | 'createdAt' | 'author' | 'category' | 'published' | 'newsletter'>;
 
 export interface GalleryItem {
   _id: string;
