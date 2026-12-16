@@ -1,4 +1,4 @@
-import type { Ticket } from '../types/database';
+import type { NewsletterState, Ticket } from '../types/database';
 import { isAdminArea } from './adminPath';
 
 export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -165,6 +165,10 @@ export const activitiesApi = {
 
 // ============ NEWS ============
 export const newsApi = {
+  getNewsletter: (id: string) => apiRequest<NewsletterState>(`/news/${id}/newsletter`),
+
+  sendNewsletter: (id: string) => apiRequest<{ message: string }>(`/news/${id}/newsletter`, { method: 'POST' }),
+
   getAll: (filters?: { limit?: number; category?: string }) => {
     const params = new URLSearchParams();
     if (filters?.limit) params.append('limit', filters.limit.toString());
@@ -220,10 +224,14 @@ export const contactsApi = {
 // ============ SUBSCRIBERS ============
 export const subscribersApi = {
   subscribe: (email: string) =>
-    apiRequest<{ message: string; id?: string }>('/subscribers', { method: 'POST', body: JSON.stringify({ email }) }),
+    apiRequest<{ message: string; id?: string; emailSent?: boolean; alreadySubscribed?: boolean }>('/subscribers', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
 
-  unsubscribe: (email: string) =>
-    apiRequest<{ message: string }>('/subscribers/unsubscribe', { method: 'DELETE', body: JSON.stringify({ email }) }),
+  /** `token` : jeton secret du lien reçu par e-mail. */
+  unsubscribe: (token: string) =>
+    apiRequest<{ message: string }>('/subscribers/unsubscribe', { method: 'POST', body: JSON.stringify({ token }) }),
 
   getAll: () => apiRequest<any[]>('/subscribers'),
 

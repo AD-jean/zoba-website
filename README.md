@@ -262,7 +262,8 @@ Routes publiques (aucune authentification) sauf mention contraire ; routes admin
 | POST | `/api/contacts` | Envoyer un message |
 | GET 🔒 / PUT 🔒 /:id/read / DELETE 🔒 | `/api/contacts[/:id]` | Gestion des messages |
 | POST | `/api/subscribers` | S'abonner à la newsletter |
-| DELETE | `/api/subscribers/unsubscribe` | Se désabonner |
+| POST | `/api/subscribers/unsubscribe` | Se désabonner (jeton secret du lien reçu par e-mail) |
+| GET 🔒 / POST 🔒 | `/api/news/:id/newsletter` | Avancement / envoi d'une actualité aux abonnés |
 | GET 🔒 / PUT 🔒 / DELETE 🔒 | `/api/subscribers[/:id]` | Gestion des abonnés |
 | POST | `/api/registrations` | S'inscrire à une activité |
 | GET 🔒 / PUT 🔒 / DELETE 🔒 | `/api/registrations[/:id]` | Gestion des inscriptions |

@@ -44,3 +44,12 @@ export const paymentStatusLimiter = rateLimit({
   legacyHeaders: false,
   message: { message: 'Trop de verifications, reessayez dans quelques minutes' }
 });
+
+// Envoi d'une actualite aux abonnes : action rare, reservee a l'admin.
+export const newsletterSendLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Trop d'envois de newsletter, réessayez dans quelques minutes" }
+});

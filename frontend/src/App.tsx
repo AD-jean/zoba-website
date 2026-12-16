@@ -13,6 +13,7 @@ import ContactPage from './pages/ContactPage';
 import DonationsPage from './pages/DonationsPage';
 import TicketPage from './pages/TicketPage';
 import PrivacyPage from './pages/PrivacyPage';
+import UnsubscribePage from './pages/UnsubscribePage';
 import { usePageTracking } from './lib/analytics';
 import { setAdminArea, useIsAdminRoute } from './lib/adminPath';
 import { Illustration } from './components/EmptyState';
@@ -96,6 +97,7 @@ function Layout() {
           <Route path="/dons/retour/:donationId" element={<DonationsPage />} />
           <Route path="/billet/:ticketCode" element={<TicketPage />} />
           <Route path="/confidentialite" element={<PrivacyPage />} />
+          <Route path="/desinscription" element={<UnsubscribePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

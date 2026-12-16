@@ -20,6 +20,7 @@ import { imageUrl, videoPosterUrl } from '../../lib/media';
 import ScannerTab from './ScannerTab';
 import OverviewTab from './OverviewTab';
 import StatsTab from './StatsTab';
+import NewsletterSend from './NewsletterSend';
 
 type Tab = 'activities' | 'news' | 'gallery' | 'members' | 'contacts' | 'subscribers' | 'registrations' | 'donations' | 'scanner';
 
@@ -228,6 +229,7 @@ function NewsTab() {
               <p className="font-semibold text-sm text-gray-800">{item.title}</p>
               {item.excerpt && <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{item.excerpt}</p>}
               <p className="text-xs text-gray-300 mt-0.5">{new Date(item.publishedAt).toLocaleDateString('fr-FR')}</p>
+              <NewsletterSend news={item} />
             </div>
             <div className="flex items-center gap-1 flex-shrink-0">
               {deleting === item._id ? (

@@ -5,42 +5,60 @@ import { protect, AuthRequest } from '../middleware/auth.middleware';
 import { asyncHandler } from '../middleware/asyncHandler';
 import { validate } from '../middleware/validate';
 import { publicFormLimiter } from '../middleware/rateLimit';
+import { sendSubscriptionConfirmation } from '../services/newsletter.service';
 
 const router = Router();
 
 router.post(
   '/',
   publicFormLimiter,
-  [body('email').isEmail().withMessage('Email invalide')],
+  [body('email').isString().isEmail().withMessage('Email invalide')],
   validate,
   asyncHandler(async (req, res) => {
     const { email } = req.body;
     const normalizedEmail = email.toLowerCase();
 
     const existing = await Subscriber.findOne({ email: normalizedEmail });
-    if (existing) {
-      if (!existing.active) {
-        existing.active = true;
-        await existing.save();
-        return res.json({ message: 'Reabonnement reussi' });
-      }
-      return res.status(400).json({ message: 'Deja abonne' });
+    if (existing?.active) {
+      return res.json({ message: 'Vous êtes déjà abonné', alreadySubscribed: true });
     }
 
-    const subscriber = await Subscriber.create({ email: normalizedEmail });
-    res.status(201).json({ message: 'Abonnement reussi', id: subscriber._id });
+    let subscriber = existing;
+    if (subscriber) {
+      subscriber.active = true;
+      await subscriber.save();
+    } else {
+      try {
+        subscriber = await Subscriber.create({ email: normalizedEmail });
+      } catch (err) {
+        // Deux demandes simultanees pour la meme adresse : l'autre a deja cree l'abonnement.
+        if ((err as { code?: number }).code === 11000) {
+          return res.json({ message: 'Vous êtes déjà abonné', alreadySubscribed: true });
+        }
+        throw err;
+      }
+    }
+
+    const emailSent = await sendSubscriptionConfirmation(subscriber._id.toString(), subscriber.email);
+    res.status(existing ? 200 : 201).json({
+      message: existing ? 'Reabonnement reussi' : 'Abonnement reussi',
+      id: subscriber._id,
+      emailSent
+    });
   })
 );
 
-router.delete(
+// Desinscription par le jeton secret du lien recu par e-mail. L'adresse seule ne suffit pas :
+// n'importe qui pourrait sinon desabonner quelqu'un d'autre.
+router.post(
   '/unsubscribe',
   publicFormLimiter,
-  [body('email').isEmail().withMessage('Email invalide')],
+  [body('token').isString().matches(/^[A-Za-z0-9_-]{32}$/).withMessage('Lien de désinscription invalide')],
   validate,
   asyncHandler(async (req, res) => {
-    const { email } = req.body;
-    await Subscriber.findOneAndUpdate({ email: email.toLowerCase() }, { active: false });
-    res.json({ message: 'Desabonnement reussi' });
+    const subscriber = await Subscriber.findOneAndUpdate({ unsubscribeToken: req.body.token }, { active: false });
+    if (!subscriber) return res.status(404).json({ message: 'Lien de désinscription invalide' });
+    res.json({ message: 'Désinscription réussie' });
   })
 );
 
