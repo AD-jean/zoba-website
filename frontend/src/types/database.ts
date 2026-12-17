@@ -106,7 +106,7 @@ export interface Registration {
   checkedIn: boolean;
   checkedInAt?: string;
   paymentStatus: 'not_required' | 'pending' | 'paid' | 'failed';
-  provider?: 'stripe' | 'fedapay';
+  provider?: 'stripe' | 'fedapay' | 'paypal';
   amount?: number;
   currency?: string;
   createdAt: string;

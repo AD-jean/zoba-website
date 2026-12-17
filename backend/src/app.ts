@@ -13,6 +13,7 @@ import subscriberRoutes from './routes/subscriber.routes';
 import registrationRoutes from './routes/registration.routes';
 import donationRoutes from './routes/donation.routes';
 import donationWebhookRoutes from './routes/donation.webhook.routes';
+import paymentRoutes from './routes/payment.routes';
 import uploadRoutes from './routes/upload.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
@@ -61,6 +62,7 @@ app.use('/api/contacts', contactRoutes);
 app.use('/api/subscribers', subscriberRoutes);
 app.use('/api/registrations', registrationRoutes);
 app.use('/api/donations', donationRoutes);
+app.use('/api/payments', paymentRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/analytics', analyticsRoutes);
 

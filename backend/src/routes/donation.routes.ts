@@ -7,6 +7,8 @@ import { validate } from '../middleware/validate';
 import { publicFormLimiter, paymentStatusLimiter } from '../middleware/rateLimit';
 import * as stripeService from '../services/stripe.service';
 import * as fedapayService from '../services/fedapay.service';
+import * as paypalService from '../services/paypal.service';
+import { AppError } from '../utils/AppError';
 import * as donationService from '../services/donation.service';
 
 const router = Router();
@@ -169,6 +171,68 @@ router.post(
       await donation.save();
       throw err;
     }
+  })
+);
+
+// --- PayPal (boutons integres) : la commande est creee et capturee ici, jamais par le navigateur.
+
+router.post(
+  '/paypal/order',
+  publicFormLimiter,
+  [body('amount').isInt({ min: 100, max: MAX_AMOUNT - 1 }).withMessage('Montant invalide'), ...donorFieldValidators],
+  validate,
+  asyncHandler(async (req, res) => {
+    if (!paypalService.isConfigured()) throw new AppError(503, 'Paiement PayPal indisponible');
+    const amount = Number(req.body.amount);
+    const { donorName, donorEmail } = req.body;
+    // Montant PayPal calcule ici depuis le montant en XOF (taux fixe), jamais recu du navigateur.
+    const paypalAmount = paypalService.xofToPaypalValue(amount);
+
+    const donation = await Donation.create({
+      amount,
+      currency: 'XOF',
+      paymentMethod: 'PayPal',
+      provider: 'paypal',
+      donorName,
+      donorEmail,
+      status: 'pending',
+      paypalAmount,
+      paypalCurrency: paypalService.PAYPAL_CURRENCY
+    });
+    const donationId = donation._id.toString();
+
+    try {
+      const orderId = await paypalService.createOrder({
+        value: paypalAmount,
+        customId: `donation:${donationId}`,
+        description: 'Don - Zone Baptiste Agape',
+        requestId: `order-donation-${donationId}`
+      });
+      donation.paypalOrderId = orderId;
+      await donation.save();
+      res.json({ orderId, id: donationId, amount, paypalAmount, paypalCurrency: paypalService.PAYPAL_CURRENCY });
+    } catch (err) {
+      donation.status = 'failed';
+      await donation.save();
+      throw err;
+    }
+  })
+);
+
+router.post(
+  '/paypal/capture',
+  publicFormLimiter,
+  [body('orderId').isString().trim().matches(/^[A-Z0-9]{5,40}$/).withMessage('Commande invalide')],
+  validate,
+  asyncHandler(async (req, res) => {
+    const donation = await Donation.findOne({ paypalOrderId: req.body.orderId, provider: 'paypal' });
+    if (!donation) return res.status(404).json({ message: 'Don non trouve' });
+    if (donation.status !== 'pending') return res.json({ id: donation._id, status: donation.status });
+
+    const donationId = donation._id.toString();
+    const result = await paypalService.captureOrder(req.body.orderId, `capture-donation-${donationId}`);
+    const status = await donationService.settlePaypalDonation(donation, result);
+    res.json({ id: donationId, status });
   })
 );
 

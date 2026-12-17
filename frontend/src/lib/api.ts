@@ -26,7 +26,7 @@ async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promi
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: 'Erreur serveur' }));
-    throw new Error(error.message || 'Erreur serveur');
+    throw Object.assign(new Error(error.message || 'Erreur serveur'), { status: response.status });
   }
 
   return response.json();
@@ -246,6 +246,15 @@ export const registrationsApi = {
   register: (data: { activityId: string; name: string; email: string; phone: string; church?: string; notes?: string }) =>
     apiRequest<{ message: string; id: string; ticketCode: string; emailSent?: boolean }>('/registrations', { method: 'POST', body: JSON.stringify(data) }),
 
+  paypalOrder: (data: { activityId: string; name: string; email: string; phone: string }) =>
+    apiRequest<PaypalOrderResponse>('/registrations/paypal/order', { method: 'POST', body: JSON.stringify(data) }),
+
+  paypalCapture: (orderId: string) =>
+    apiRequest<{ id: string; paymentStatus: 'not_required' | 'pending' | 'paid' | 'failed' }>('/registrations/paypal/capture', {
+      method: 'POST',
+      body: JSON.stringify({ orderId }),
+    }),
+
   checkout: (data: { activityId: string; name: string; email: string; phone: string; church?: string; notes?: string; provider: 'stripe' | 'fedapay' }) =>
     apiRequest<
       | { provider: 'stripe'; clientSecret: string; id: string }
@@ -275,10 +284,46 @@ export const registrationsApi = {
   delete: (id: string) => apiRequest<{ message: string }>(`/registrations/${id}`, { method: 'DELETE' }),
 };
 
+// ============ PAYPAL ============
+export interface PaypalConfig {
+  enabled: boolean;
+  clientId?: string;
+  /** Devise du paiement PayPal (le franc CFA n'existe pas chez PayPal). */
+  currency: string;
+  /** Taux fixe : nombre de F CFA pour une unite de `currency`. */
+  xofPerUnit: number;
+  sandbox: boolean;
+}
+
+export interface PaypalOrderResponse {
+  orderId: string;
+  id: string;
+  amount: number;
+  paypalAmount: string;
+  paypalCurrency: string;
+}
+
+export const paymentsApi = {
+  paypalConfig: () => apiRequest<PaypalConfig>('/payments/paypal/config'),
+};
+
+/** Statut HTTP d'une erreur renvoyee par apiRequest (ex. 402 : paiement refuse). */
+export const errorStatus = (err: unknown): number | undefined =>
+  err && typeof err === 'object' && 'status' in err ? (err as { status?: number }).status : undefined;
+
 // ============ DONATIONS ============
 export const donationsApi = {
   record: (data: { donorName?: string; donorEmail?: string; donorPhone?: string; amount: number; currency?: string; paymentMethod: string; message?: string }) =>
     apiRequest<{ message: string; id: string }>('/donations', { method: 'POST', body: JSON.stringify(data) }),
+
+  paypalOrder: (data: { amount: number; donorName?: string; donorEmail?: string }) =>
+    apiRequest<PaypalOrderResponse>('/donations/paypal/order', { method: 'POST', body: JSON.stringify(data) }),
+
+  paypalCapture: (orderId: string) =>
+    apiRequest<{ id: string; status: 'pending' | 'completed' | 'failed' }>('/donations/paypal/capture', {
+      method: 'POST',
+      body: JSON.stringify({ orderId }),
+    }),
 
   checkout: (data: { amount: number; currency?: string; provider: 'stripe' | 'fedapay'; donorName?: string; donorEmail?: string; donorPhone?: string }) =>
     apiRequest<
@@ -292,7 +337,7 @@ export const donationsApi = {
   },
 
   getStatus: (id: string) =>
-    apiRequest<{ status: 'pending' | 'completed' | 'failed'; amount: number; currency: string; provider?: 'stripe' | 'fedapay' }>(
+    apiRequest<{ status: 'pending' | 'completed' | 'failed'; amount: number; currency: string; provider?: 'stripe' | 'fedapay' | 'paypal' }>(
       `/donations/${encodeURIComponent(id)}/status`
     ),
 
@@ -361,7 +406,7 @@ export interface DashboardOverview {
     messages: { unread: number; total: number };
     visitors: { views: number; visitors: number };
   };
-  donationSplit: { provider: 'stripe' | 'fedapay' | 'other'; amount: number; count: number }[];
+  donationSplit: { provider: 'stripe' | 'fedapay' | 'paypal' | 'other'; amount: number; count: number }[];
   latestRegistrations: {
     _id: string; name: string; createdAt: string;
     status: 'pending' | 'confirmed' | 'cancelled';
@@ -370,7 +415,7 @@ export interface DashboardOverview {
   }[];
   latestDonations: {
     _id: string; donorName?: string; amount: number; currency: string; createdAt: string;
-    provider?: 'stripe' | 'fedapay'; paymentMethod: string; status: 'pending' | 'completed' | 'failed';
+    provider?: 'stripe' | 'fedapay' | 'paypal'; paymentMethod: string; status: 'pending' | 'completed' | 'failed';
   }[];
   traffic: { series: TrafficPoint[]; totals: { views: number; visitors: number } };
 }

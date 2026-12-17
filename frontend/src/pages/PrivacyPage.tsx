@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-const LAST_UPDATE = '16 décembre 2026';
+const LAST_UPDATE = '17 décembre 2026';
 const CONTACT_EMAIL = 'contact@zoba-cbt.org';
 
 const SECTIONS: { id: string; title: string }[] = [
@@ -124,11 +124,16 @@ export default function PrivacyPage() {
 
             <Section id="paiements" title="Dons et paiements">
               <p>
-                Les paiements par carte sont traités par <strong>Stripe</strong> et les paiements Mobile Money par{' '}
-                <strong>FedaPay</strong>. Vos numéros de carte et codes Mobile Money sont saisis directement chez ces
+                Les paiements par carte sont traités par <strong>Stripe</strong>, les paiements Mobile Money par{' '}
+                <strong>FedaPay</strong> et les paiements par compte PayPal par <strong>PayPal</strong>. Vos numéros
+                de carte, codes Mobile Money et identifiants PayPal sont saisis directement chez ces
                 prestataires certifiés : <strong>ils ne transitent jamais par nos serveurs</strong> et nous n'y avons
                 pas accès. Nous recevons seulement la confirmation du paiement (montant, statut, identifiant de
                 transaction).
+              </p>
+              <p>
+                PayPal ne gère pas le franc CFA : un paiement PayPal est débité en euros, au taux fixe
+                1 € = 655,957 F CFA, et le montant en euros est affiché avant le paiement.
               </p>
               <p>
                 Un don n'est considéré comme validé qu'après confirmation par le prestataire. En cas de paiement refusé
@@ -145,7 +150,7 @@ export default function PrivacyPage() {
               </p>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>Vercel et Render (hébergement), MongoDB Atlas (base de données) ;</li>
-                <li>Stripe et FedaPay (paiements) ;</li>
+                <li>Stripe, FedaPay et PayPal (paiements) ;</li>
                 <li>Resend (envoi des e-mails : billets, reçus, newsletter) ;</li>
                 <li>Cloudinary (stockage et diffusion des photos et vidéos de la galerie) ;</li>
                 <li>Google Fonts (polices d'écriture du site, qui reçoit votre adresse IP lors du chargement).</li>
@@ -217,6 +222,12 @@ export default function PrivacyPage() {
                       <td className="p-3">FedaPay</td>
                       <td className="p-3">Fonctionnement et sécurité du paiement Mobile Money.</td>
                       <td className="p-3">Durée du paiement</td>
+                    </tr>
+                    <tr>
+                      <td className="p-3">Cookies PayPal</td>
+                      <td className="p-3">PayPal</td>
+                      <td className="p-3">Fonctionnement et sécurité du bouton PayPal, chargé seulement si vous choisissez PayPal.</td>
+                      <td className="p-3">Fixée par PayPal</td>
                     </tr>
                   </tbody>
                 </table>

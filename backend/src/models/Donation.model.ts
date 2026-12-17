@@ -10,12 +10,17 @@ export interface IDonation extends Document {
   transactionId?: string;
   status: 'pending' | 'completed' | 'failed';
   message?: string;
-  provider?: 'stripe' | 'fedapay';
+  provider?: 'stripe' | 'fedapay' | 'paypal';
   stripePaymentIntentId?: string;
   stripeCheckoutSessionId?: string;
   stripeEventId?: string;
   fedapayTransactionId?: string;
   fedapayEventId?: string;
+  paypalOrderId?: string;
+  paypalCaptureId?: string;
+  /** Montant envoye a PayPal (EUR, 2 decimales), calcule par le serveur depuis le montant en XOF. */
+  paypalAmount?: string;
+  paypalCurrency?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -33,14 +38,19 @@ const DonationSchema: Schema = new Schema(
     transactionId: { type: String, trim: true },
     status: { type: String, enum: ['pending', 'completed', 'failed'], default: 'pending' },
     message: { type: String, trim: true },
-    provider: { type: String, enum: ['stripe', 'fedapay'] },
+    provider: { type: String, enum: ['stripe', 'fedapay', 'paypal'] },
     stripePaymentIntentId: { type: String, trim: true },
     // Session Stripe Checkout creee au depart : permet de verifier le paiement au retour
     // du donateur meme si le webhook tarde (cf. reconcileDonation).
     stripeCheckoutSessionId: { type: String, trim: true },
     stripeEventId: { type: String, trim: true },
     fedapayTransactionId: { type: String, trim: true },
-    fedapayEventId: { type: String, trim: true }
+    fedapayEventId: { type: String, trim: true },
+    // PayPal ne gere pas le XOF : amount reste en XOF (statistiques), la commande PayPal est en EUR.
+    paypalOrderId: { type: String, trim: true },
+    paypalCaptureId: { type: String, trim: true },
+    paypalAmount: { type: String, trim: true },
+    paypalCurrency: { type: String, enum: ['EUR'] }
   },
   { timestamps: true }
 );
@@ -56,5 +66,7 @@ DonationSchema.index({ stripePaymentIntentId: 1 }, { unique: true, sparse: true 
 DonationSchema.index({ stripeEventId: 1 }, { unique: true, sparse: true });
 DonationSchema.index({ fedapayTransactionId: 1 }, { unique: true, sparse: true });
 DonationSchema.index({ fedapayEventId: 1 }, { unique: true, sparse: true });
+DonationSchema.index({ paypalOrderId: 1 }, { unique: true, sparse: true });
+DonationSchema.index({ paypalCaptureId: 1 }, { unique: true, sparse: true });
 
 export default mongoose.model<IDonation>('Donation', DonationSchema);
