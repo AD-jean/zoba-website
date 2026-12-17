@@ -10,9 +10,10 @@ export type OverviewTarget = 'donations' | 'registrations' | 'subscribers' | 'co
 const PROVIDERS = {
   stripe: { label: 'Carte bancaire', color: CHART_COLORS[0] },
   fedapay: { label: 'Mobile Money', color: CHART_COLORS[1] },
+  paypal: { label: 'PayPal', color: '#0070BA' },
   other: { label: 'Autre', color: CHART_COLORS[2] },
 } as const;
-const PROVIDER_ORDER = ['stripe', 'fedapay', 'other'] as const;
+const PROVIDER_ORDER = ['stripe', 'fedapay', 'paypal', 'other'] as const;
 
 function KpiCard({ label, value, sub, icon, className, onClick }: {
   label: string; value: string; sub: React.ReactNode; icon: React.ReactNode; className: string; onClick: () => void;
@@ -200,7 +201,7 @@ export default function OverviewTab({ onNavigate }: { onNavigate: (target: Overv
                     <tr key={d._id} className="hover:bg-gray-50/80">
                       <td className="px-4 py-3 font-medium text-gray-800">{d.donorName || 'Anonyme'}</td>
                       <td className="px-4 py-3 text-right font-semibold text-gray-800 tabular-nums whitespace-nowrap">{nf.format(d.amount)} F</td>
-                      <td className="px-4 py-3 text-gray-500">{d.provider === 'fedapay' ? 'Mobile Money' : d.provider === 'stripe' ? 'Carte' : d.paymentMethod}</td>
+                      <td className="px-4 py-3 text-gray-500">{d.provider === 'fedapay' ? 'Mobile Money' : d.provider === 'stripe' ? 'Carte' : d.provider === 'paypal' ? 'PayPal' : d.paymentMethod}</td>
                       <td className="px-4 py-3 text-gray-500 whitespace-nowrap">{fmtDate(d.createdAt)}</td>
                       <td className="px-4 py-3"><StatusBadge status={d.status} /></td>
                     </tr>

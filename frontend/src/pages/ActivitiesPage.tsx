@@ -8,6 +8,7 @@ import Reveal from '../components/Reveal';
 import TiltCard from '../components/TiltCard';
 import TicketStripePanel from './activities/TicketStripePanel';
 import TicketFedaPayPanel from './activities/TicketFedaPayPanel';
+import TicketPayPalPanel from './activities/TicketPayPalPanel';
 import type { Activity, Department } from '../types/database';
 import EmptyState from '../components/EmptyState';
 
@@ -133,6 +134,7 @@ function RegistrationModal({
               <div className="flex-1 h-px bg-gray-200" /> OU <div className="flex-1 h-px bg-gray-200" />
             </div>
             <TicketFedaPayPanel activityId={activity._id} name={form.name} email={form.email} phone={form.phone} onResult={onPaymentResult} />
+            <TicketPayPalPanel activityId={activity._id} price={activity.price} name={form.name} email={form.email} phone={form.phone} onResult={onPaymentResult} />
           </div>
         )}
 

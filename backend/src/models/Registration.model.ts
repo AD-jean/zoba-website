@@ -12,7 +12,7 @@ export interface IRegistration extends Document {
   checkedIn: boolean;
   checkedInAt?: Date;
   paymentStatus: 'not_required' | 'pending' | 'paid' | 'failed';
-  provider?: 'stripe' | 'fedapay';
+  provider?: 'stripe' | 'fedapay' | 'paypal';
   amount?: number;
   currency?: string;
   transactionId?: string;
@@ -20,6 +20,11 @@ export interface IRegistration extends Document {
   stripeEventId?: string;
   fedapayTransactionId?: string;
   fedapayEventId?: string;
+  paypalOrderId?: string;
+  paypalCaptureId?: string;
+  /** Montant envoye a PayPal (EUR, 2 decimales), calcule par le serveur depuis le montant en XOF. */
+  paypalAmount?: string;
+  paypalCurrency?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -39,14 +44,19 @@ const RegistrationSchema: Schema = new Schema(
     checkedInAt: { type: Date },
     // 'not_required' pour les activites gratuites (Activity.price === 0).
     paymentStatus: { type: String, enum: ['not_required', 'pending', 'paid', 'failed'], default: 'not_required' },
-    provider: { type: String, enum: ['stripe', 'fedapay'] },
+    provider: { type: String, enum: ['stripe', 'fedapay', 'paypal'] },
     amount: { type: Number, min: 0 },
     currency: { type: String, enum: ['XOF'] },
     transactionId: { type: String, trim: true },
     stripePaymentIntentId: { type: String, trim: true },
     stripeEventId: { type: String, trim: true },
     fedapayTransactionId: { type: String, trim: true },
-    fedapayEventId: { type: String, trim: true }
+    fedapayEventId: { type: String, trim: true },
+    // PayPal ne gere pas le XOF : amount reste en XOF (statistiques), la commande PayPal est en EUR.
+    paypalOrderId: { type: String, trim: true },
+    paypalCaptureId: { type: String, trim: true },
+    paypalAmount: { type: String, trim: true },
+    paypalCurrency: { type: String, enum: ['EUR'] }
   },
   { timestamps: true }
 );
@@ -57,6 +67,8 @@ RegistrationSchema.index({ stripePaymentIntentId: 1 }, { unique: true, sparse: t
 RegistrationSchema.index({ stripeEventId: 1 }, { unique: true, sparse: true });
 RegistrationSchema.index({ fedapayTransactionId: 1 }, { unique: true, sparse: true });
 RegistrationSchema.index({ fedapayEventId: 1 }, { unique: true, sparse: true });
+RegistrationSchema.index({ paypalOrderId: 1 }, { unique: true, sparse: true });
+RegistrationSchema.index({ paypalCaptureId: 1 }, { unique: true, sparse: true });
 
 // Une personne (email) ne peut avoir qu'une seule inscription valide par activite. Index partiel :
 // ne s'applique qu'aux inscriptions actives (pas annulees) et resolues (gratuites ou payees) --

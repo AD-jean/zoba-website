@@ -11,6 +11,7 @@ import { sendTicketEmail } from '../services/email.service';
 import { generateTicketPdf } from '../services/pdf.service';
 import * as stripeService from '../services/stripe.service';
 import * as fedapayService from '../services/fedapay.service';
+import * as paypalService from '../services/paypal.service';
 import { AppError } from '../utils/AppError';
 import * as registrationService from '../services/registration.service';
 
@@ -187,6 +188,82 @@ router.post(
       await registration.save();
       throw err;
     }
+  })
+);
+
+// --- PayPal (boutons integres) : prix lu sur l'activite, converti en EUR cote serveur.
+
+router.post(
+  '/paypal/order',
+  publicFormLimiter,
+  registrantFieldValidators,
+  validate,
+  asyncHandler(async (req, res) => {
+    if (!paypalService.isConfigured()) throw new AppError(503, 'Paiement PayPal indisponible');
+    const { activityId, name, email, phone, church, notes } = req.body;
+    const activity = await checkActivityOpenForRegistration(activityId);
+    if (!(activity.price > 0)) {
+      throw new AppError(400, 'Cette activite est gratuite, utilisez /api/registrations');
+    }
+    await checkNoDuplicateRegistration(activityId, email);
+    const paypalAmount = paypalService.xofToPaypalValue(activity.price);
+
+    let registration;
+    try {
+      registration = await Registration.create({
+        activityId,
+        name,
+        email,
+        phone,
+        church,
+        notes,
+        ticketCode: generateTicketCode(),
+        paymentStatus: 'pending',
+        provider: 'paypal',
+        amount: activity.price,
+        currency: 'XOF',
+        paypalAmount,
+        paypalCurrency: paypalService.PAYPAL_CURRENCY
+      });
+    } catch (err) {
+      if (isDuplicateKeyError(err)) throw new AppError(409, DUPLICATE_MESSAGE);
+      throw err;
+    }
+    const registrationId = registration._id.toString();
+
+    try {
+      const orderId = await paypalService.createOrder({
+        value: paypalAmount,
+        customId: `registration:${registrationId}`,
+        description: `Billet ${activity.title}`,
+        requestId: `order-registration-${registrationId}`
+      });
+      registration.paypalOrderId = orderId;
+      await registration.save();
+      res.json({ orderId, id: registrationId, amount: activity.price, paypalAmount, paypalCurrency: paypalService.PAYPAL_CURRENCY });
+    } catch (err) {
+      registration.paymentStatus = 'failed';
+      await registration.save();
+      throw err;
+    }
+  })
+);
+
+router.post(
+  '/paypal/capture',
+  publicFormLimiter,
+  [body('orderId').isString().trim().matches(/^[A-Z0-9]{5,40}$/).withMessage('Commande invalide')],
+  validate,
+  asyncHandler(async (req, res) => {
+    const registration = await Registration.findOne({ paypalOrderId: req.body.orderId, provider: 'paypal' });
+    if (!registration) return res.status(404).json({ message: 'Inscription non trouvee' });
+    if (registration.paymentStatus !== 'pending') {
+      return res.json({ id: registration._id, paymentStatus: registration.paymentStatus });
+    }
+    const registrationId = registration._id.toString();
+    const result = await paypalService.captureOrder(req.body.orderId, `capture-registration-${registrationId}`);
+    const paymentStatus = await registrationService.settlePaypalRegistration(registration, result);
+    res.json({ id: registrationId, paymentStatus });
   })
 );
 

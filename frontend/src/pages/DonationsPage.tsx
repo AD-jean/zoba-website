@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Heart, Shield, Smartphone, CreditCard } from 'lucide-react';
+import { Heart, Smartphone, CreditCard, Wallet } from 'lucide-react';
 import { donationsApi, pollUntilSettled } from '../lib/api';
 import PaymentResultModal, { type PaymentOutcome } from '../components/PaymentResultModal';
 import StripePanel from './donations/StripePanel';
 import FedaPayPanel from './donations/FedaPayPanel';
+import PayPalPanel from './donations/PayPalPanel';
 
 type Method = 'PayPal' | 'Stripe' | 'FedaPay';
 
@@ -37,85 +38,15 @@ const METHODS: {
   {
     id: 'PayPal',
     label: 'PayPal',
-    tagline: 'Paiement direct PayPal',
-    icon: <Shield size={20} />,
+    tagline: 'Compte PayPal — payé en euros',
+    icon: <Wallet size={20} />,
     selectedClasses: 'border-[#0070BA] bg-[#0070BA]/5 text-[#0070BA]',
     idleHoverClasses: 'hover:border-[#0070BA]/40',
   },
 ];
 
-const MANUAL_METHODS: Record<'PayPal', { color: string; button: string; instructions: string }> = {
-  PayPal: {
-    color: 'text-[#0070BA] border-[#0070BA]/20',
-    button: 'bg-[#0070BA] hover:bg-[#005c99]',
-    instructions: 'Nous vous recontacterons pour finaliser ce don par PayPal.',
-  },
-};
-
-function ManualMethodPanel({ method, amount }: { method: 'PayPal'; amount: number }) {
-  const [donor, setDonor] = useState({ name: '', email: '' });
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-  const { color, button, instructions } = MANUAL_METHODS[method];
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!amount || amount <= 0) return;
-    setStatus('loading');
-    try {
-      await donationsApi.record({
-        amount,
-        currency: 'XOF',
-        paymentMethod: method,
-        donorName: donor.name || undefined,
-        donorEmail: donor.email || undefined,
-      });
-      setStatus('success');
-    } catch {
-      setStatus('error');
-    }
-  };
-
-  if (status === 'success') {
-    return (
-      <p className={`text-sm bg-white border-2 rounded-xl p-4 animate-scale-in ${color}`}>
-        Merci ! Votre don de {amount.toLocaleString('fr-FR')} XOF via {method} a bien été enregistré. {instructions}
-      </p>
-    );
-  }
-
-  return (
-    <form onSubmit={submit} className={`rounded-2xl border-2 bg-white p-6 space-y-4 animate-fade-in ${color}`}>
-      <p className="text-sm text-gray-500">{instructions}</p>
-      <input
-        autoComplete="name"
-        value={donor.name}
-        onChange={e => setDonor(d => ({ ...d, name: e.target.value }))}
-        placeholder="Nom complet (optionnel)"
-        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
-      />
-      <input
-        type="email"
-        inputMode="email"
-        autoComplete="email"
-        value={donor.email}
-        onChange={e => setDonor(d => ({ ...d, email: e.target.value }))}
-        placeholder="E-mail (optionnel)"
-        className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
-      />
-      {status === 'error' && <p className="text-red-500 text-sm animate-fade-in">Une erreur est survenue. Veuillez réessayer.</p>}
-      <button
-        type="submit"
-        disabled={status === 'loading' || !amount}
-        className={`w-full text-white font-semibold py-3 rounded-xl shadow-sm transition-all duration-200 ease-out hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:opacity-60 disabled:hover:translate-y-0 ${button}`}
-      >
-        {status === 'loading' ? 'Traitement...' : `Confirmer le don ${method}`}
-      </button>
-    </form>
-  );
-}
-
 /**
- * Retour depuis Stripe/FedaPay sur /dons/retour/:donationId. Le statut affiché vient
+ * Retour depuis Stripe/FedaPay (ou après un paiement PayPal) sur /dons/retour/:donationId. Le statut affiché vient
  * du serveur (qui vérifie auprès du fournisseur), jamais des paramètres de l'URL :
  * ceux-ci servent seulement à afficher plus vite une annulation.
  */
@@ -275,9 +206,7 @@ export default function DonationsPage() {
               <div className="animate-fade-in">
                 {method === 'Stripe' && <StripePanel amount={finalAmount} />}
                 {method === 'FedaPay' && <FedaPayPanel amount={finalAmount} />}
-                {method === 'PayPal' && (
-                  <ManualMethodPanel method={method} amount={finalAmount} />
-                )}
+                {method === 'PayPal' && <PayPalPanel amount={finalAmount} />}
               </div>
             )}
 

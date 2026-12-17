@@ -3,6 +3,7 @@ import Donation, { IDonation } from '../models/Donation.model';
 import { sendDonationReceiptEmail } from './email.service';
 import * as stripeService from './stripe.service';
 import * as fedapayService from './fedapay.service';
+import * as paypalService from './paypal.service';
 
 const sendReceiptIfPossible = async (donation: IDonation): Promise<void> => {
   if (!donation.donorEmail) return;
@@ -23,7 +24,7 @@ const sendReceiptIfPossible = async (donation: IDonation): Promise<void> => {
 };
 
 type DonationPaymentFields = Partial<
-  Pick<IDonation, 'stripePaymentIntentId' | 'stripeEventId' | 'fedapayTransactionId' | 'fedapayEventId' | 'transactionId'>
+  Pick<IDonation, 'stripePaymentIntentId' | 'stripeEventId' | 'fedapayTransactionId' | 'fedapayEventId' | 'paypalCaptureId' | 'transactionId'>
 >;
 
 /**
@@ -106,6 +107,30 @@ export const applyFedapayEvent = async (event: FedapayEvent): Promise<void> => {
 };
 
 /**
+ * Applique le resultat d'une capture PayPal (reponse de capture, webhook ou verification).
+ * Le don n'est valide que si PayPal a encaisse exactement le montant calcule par le serveur.
+ */
+export const settlePaypalDonation = async (
+  donation: IDonation,
+  result: paypalService.CaptureResult
+): Promise<IDonation['status']> => {
+  const donationId = donation._id.toString();
+  if (result.outcome === 'completed') {
+    if (!paypalService.sameAmount(result.amount, donation.paypalAmount)) {
+      console.error('ANOMALIE: montant PayPal encaisse different du montant attendu, verification manuelle necessaire', donationId, result.amount, donation.paypalAmount);
+      return 'pending';
+    }
+    await markDonationCompleted(donationId, { paypalCaptureId: result.captureId, transactionId: result.captureId });
+    return 'completed';
+  }
+  if (result.outcome === 'declined') {
+    await markDonationFailed(donationId);
+    return 'failed';
+  }
+  return 'pending';
+};
+
+/**
  * Verification au retour du donateur sur le site : si le webhook n'est pas encore arrive
  * (ou est mal configure), on interroge directement le fournisseur, cote serveur avec la
  * cle secrete -- jamais sur la foi d'un parametre d'URL. Retourne le statut a afficher.
@@ -129,6 +154,15 @@ export const reconcileDonation = async (donation: IDonation): Promise<IDonation[
         return 'failed';
       }
       return 'pending';
+    }
+
+    if (donation.provider === 'paypal' && donation.paypalOrderId) {
+      const state = await paypalService.getOrderState(donation.paypalOrderId);
+      // Approuvee par l'acheteur mais pas encore capturee (onglet ferme trop tot) : on capture.
+      const result = state.orderStatus === 'APPROVED'
+        ? await paypalService.captureOrder(donation.paypalOrderId, `capture-donation-${donationId}`)
+        : state;
+      return await settlePaypalDonation(donation, result);
     }
 
     if (donation.provider === 'fedapay' && donation.fedapayTransactionId) {

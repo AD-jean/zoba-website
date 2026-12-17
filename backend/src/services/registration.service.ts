@@ -5,6 +5,7 @@ import { sendTicketEmail } from './email.service';
 import { ticketUrl, generateQrBuffer } from './ticket.service';
 import * as stripeService from './stripe.service';
 import * as fedapayService from './fedapay.service';
+import * as paypalService from './paypal.service';
 
 const isDuplicateKeyError = (err: unknown): boolean =>
   !!err && typeof err === 'object' && 'code' in err && (err as { code?: number }).code === 11000;
@@ -123,7 +124,7 @@ export const applyFedapayEvent = async (event: FedapayEvent): Promise<void> => {
 };
 
 type RegistrationPaymentFields = Partial<
-  Pick<IRegistration, 'stripePaymentIntentId' | 'fedapayTransactionId' | 'transactionId'>
+  Pick<IRegistration, 'stripePaymentIntentId' | 'fedapayTransactionId' | 'paypalCaptureId' | 'transactionId'>
 >;
 
 const markRegistrationPaid = async (registrationId: string, update: RegistrationPaymentFields): Promise<boolean> => {
@@ -144,6 +145,27 @@ const markRegistrationPaid = async (registrationId: string, update: Registration
   if (!updated) return false;
   await sendTicketIfPossible(registrationId);
   return true;
+};
+
+/** Meme principe que settlePaypalDonation, pour un billet payant. */
+export const settlePaypalRegistration = async (
+  registration: IRegistration,
+  result: paypalService.CaptureResult
+): Promise<IRegistration['paymentStatus']> => {
+  const registrationId = registration._id.toString();
+  if (result.outcome === 'completed') {
+    if (!paypalService.sameAmount(result.amount, registration.paypalAmount)) {
+      console.error('ANOMALIE: montant PayPal encaisse different du prix du billet, verification manuelle necessaire', registrationId, result.amount, registration.paypalAmount);
+      return 'pending';
+    }
+    const changed = await markRegistrationPaid(registrationId, { paypalCaptureId: result.captureId, transactionId: result.captureId });
+    return changed ? 'paid' : (await Registration.findById(registrationId))?.paymentStatus ?? 'pending';
+  }
+  if (result.outcome === 'declined') {
+    await Registration.findOneAndUpdate({ _id: registrationId, paymentStatus: 'pending' }, { paymentStatus: 'failed' });
+    return 'failed';
+  }
+  return 'pending';
 };
 
 /**
@@ -168,6 +190,14 @@ export const reconcileRegistration = async (registration: IRegistration): Promis
       }
       // requires_payment_method apres un refus : le client peut encore reessayer -> pending.
       return 'pending';
+    }
+
+    if (registration.provider === 'paypal' && registration.paypalOrderId) {
+      const state = await paypalService.getOrderState(registration.paypalOrderId);
+      const result = state.orderStatus === 'APPROVED'
+        ? await paypalService.captureOrder(registration.paypalOrderId, `capture-registration-${registrationId}`)
+        : state;
+      return await settlePaypalRegistration(registration, result);
     }
 
     if (registration.provider === 'fedapay' && registration.fedapayTransactionId) {

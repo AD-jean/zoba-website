@@ -110,7 +110,7 @@ ADMIN_PASSWORD=ChangeMe123!
 
 > Important : utilisez des valeurs de production uniques et ne partagez pas ce fichier. Le compte administrateur (`ADMIN_EMAIL`/`ADMIN_PASSWORD`) est créé automatiquement au premier démarrage du backend **uniquement si ces deux variables sont définies** — sans elles, aucun admin par défaut n'est créé (voir `backend/src/config/database.ts`).
 
-#### Paiements — Stripe et FedaPay (optionnel)
+#### Paiements — Stripe, FedaPay et PayPal (optionnel)
 
 La page de dons propose, en plus de l'enregistrement manuel (Moov/Mixx/PayPal, chacun avec son propre panneau), deux passerelles de paiement réelles : Stripe (carte) et FedaPay (Mobile Money). Les **dons** redirigent vers la page de paiement sécurisée du fournisseur (Stripe Checkout / page FedaPay) ; les **billets d'activités** utilisent les formulaires intégrés (Stripe Elements et widget Checkout.js). Chacune est indépendante : le backend démarre sans elles, seule la route `/checkout` échoue pour le fournisseur non configuré.
 
@@ -131,6 +131,18 @@ Cote **frontend**, deux clés **publiques** (voir `frontend/.env.example`) sont 
 VITE_STRIPE_PUBLISHABLE_KEY=pk_test_votre_cle
 VITE_FEDAPAY_PUBLIC_KEY=pk_sandbox_votre_cle
 ```
+
+**PayPal** (bouton intégré, SDK JavaScript + API Orders v2) : le visiteur paie depuis la fenêtre PayPal ouverte sur la page, sans redirection. PayPal ne gère pas le franc CFA : le serveur convertit le montant en euros au taux fixe (1 € = 655,957 F CFA), l'affiche avant le paiement, crée la commande (`POST /api/donations/paypal/order` ou `/api/registrations/paypal/order`) puis la capture (`.../paypal/capture`). Le don ou le billet n'est validé que si PayPal a encaissé exactement le montant calculé ; le webhook `POST /api/donations/webhook/paypal` (vérifié auprès de PayPal) et la vérification au retour couvrent une fenêtre fermée trop tôt. Les montants restent enregistrés en F CFA pour les statistiques.
+
+```bash
+# PayPal (backend uniquement ; le client id est transmis au navigateur par GET /api/payments/paypal/config)
+PAYPAL_CLIENT_ID=...        # application REST du tableau de bord développeur PayPal
+PAYPAL_CLIENT_SECRET=...
+PAYPAL_ENV=sandbox          # "live" seulement après validation en sandbox
+PAYPAL_WEBHOOK_ID=...       # identifiant du webhook créé pour /api/donations/webhook/paypal
+```
+
+Événements à cocher pour le webhook PayPal : `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DENIED`. Rien à ajouter sur Vercel.
 
 > FedaPay Checkout.js exige que le domaine du site soit autorisé dans le dashboard FedaPay (section "Applications") — configuration à faire côté compte FedaPay, hors du code.
 
@@ -271,6 +283,10 @@ Routes publiques (aucune authentification) sauf mention contraire ; routes admin
 | POST | `/api/donations/checkout` | Créer un paiement Stripe (`clientSecret`) ou FedaPay (`transactionId`) — intégré en place, pas de redirection |
 | POST | `/api/donations/webhook/stripe` | Webhook Stripe (signature vérifiée, corps brut) |
 | POST | `/api/donations/webhook/fedapay` | Webhook FedaPay (signature vérifiée, corps brut) |
+| GET | `/api/payments/paypal/config` | Configuration publique du bouton PayPal (client id, devise, taux) |
+| POST | `/api/donations/paypal/order` · `/capture` | Don par PayPal : commande créée puis capturée côté serveur |
+| POST | `/api/registrations/paypal/order` · `/capture` | Billet payant par PayPal (prix lu sur l'activité) |
+| POST | `/api/donations/webhook/paypal` | Webhook PayPal (vérifié auprès de PayPal, dons et billets) |
 | GET 🔒 / PUT 🔒 / DELETE 🔒 | `/api/donations[/:id]` | Gestion des dons |
 | GET 🔒 | `/api/donations/stats` | Statistiques des dons complétés |
 | GET | `/api/health` | Health check — `200` si MongoDB est connecté, `503` sinon (reflète `mongoose.connection.readyState`) |
